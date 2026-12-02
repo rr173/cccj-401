@@ -1,0 +1,9 @@
+{"seq": 0, "event": "ROUTE_INSTALL", "epoch": 1, "routes": {"B1": "DIR_A", "B2": "DIR_A", "B3": "DIR_A", "B4": "DIR_A", "B5": "DIR_A"}, "fence_old": false, "req_id": 1}
+{"seq": 1, "event": "ROUTE_INSTALL", "epoch": 1, "routes": {"B1": "DIR_A", "B2": "DIR_A", "B3": "DIR_A", "B4": "DIR_A", "B5": "DIR_A"}, "fence_old": false, "req_id": 1}
+{"seq": 2, "event": "DIVERT", "source": "S1", "bag_id": "B1", "direction": "DIR_A", "epoch": 1}
+{"seq": 3, "event": "DIVERT", "source": "S1", "bag_id": "B3", "direction": "DIR_A", "epoch": 1}
+{"seq": 4, "event": "DIVERT", "source": "S1", "bag_id": "B4", "direction": "DIR_A", "epoch": 1}
+{"seq": 5, "event": "ROUTE_INSTALL", "epoch": 2, "routes": {"B2": "DIR_B"}, "fence_old": true, "req_id": 3}
+{"seq": 6, "event": "DIVERT", "source": "S1", "bag_id": "B2", "direction": "DIR_B", "epoch": 2}
+{"seq": 7, "event": "ROUTE_INSTALL", "epoch": 2, "routes": {"B2": "DIR_B"}, "fence_old": true, "req_id": 3}
+{"seq": 8, "event": "DIVERT_REJECT", "source": "S1", "bag_id": "B5", "epoch": 1, "current_epoch": 2, "reason": "stale epoch token"}

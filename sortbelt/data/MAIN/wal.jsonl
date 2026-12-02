@@ -1,0 +1,47 @@
+{"seq": 0, "event": "OUTBOX", "req_id": 1, "target": "S1", "kind": "RouteInstall", "acked": false, "payload": {"epoch": 1, "routes": {"B1": "DIR_A", "B2": "DIR_A", "B3": "DIR_A", "B4": "DIR_A", "B5": "DIR_A"}, "fence_old": false, "req_id": 1}}
+{"seq": 1, "event": "OUTBOX", "req_id": 2, "target": "Sc", "kind": "RouteInstall", "acked": false, "payload": {"epoch": 1, "routes": {"B6": "DIR_C"}, "fence_old": false, "req_id": 2}}
+{"seq": 2, "event": "DISPATCH", "bag_id": "B1", "epoch": 1, "shelf": "A1", "switch": "S1", "direction": "DIR_A"}
+{"seq": 3, "event": "DISPATCH", "bag_id": "B2", "epoch": 1, "shelf": "A1", "switch": "S1", "direction": "DIR_A"}
+{"seq": 4, "event": "DISPATCH", "bag_id": "B3", "epoch": 1, "shelf": "A1", "switch": "S1", "direction": "DIR_A"}
+{"seq": 5, "event": "DISPATCH", "bag_id": "B4", "epoch": 1, "shelf": "A1", "switch": "S1", "direction": "DIR_A"}
+{"seq": 6, "event": "DISPATCH", "bag_id": "B5", "epoch": 1, "shelf": "A1", "switch": "S1", "direction": "DIR_A"}
+{"seq": 7, "event": "DISPATCH", "bag_id": "B6", "epoch": 1, "shelf": "C1", "switch": "Sc", "direction": "DIR_C"}
+{"seq": 8, "event": "ACK", "req_id": 1, "source": "S1", "ok": true, "detail": ""}
+{"seq": 9, "event": "ACK", "req_id": 2, "source": "Sc", "ok": true, "detail": ""}
+{"seq": 10, "event": "EVIDENCE_SCAN", "source": "M", "event_seq": 0, "bag_id": "B1", "epoch": 1, "tick": 4}
+{"seq": 11, "event": "EVIDENCE_SCAN", "source": "M", "event_seq": 1, "bag_id": "B3", "epoch": 1, "tick": 4}
+{"seq": 12, "event": "ACK", "req_id": 1, "source": "S1", "ok": true, "detail": ""}
+{"seq": 13, "event": "ACK", "req_id": 2, "source": "Sc", "ok": true, "detail": ""}
+{"seq": 14, "event": "EVIDENCE_SCAN", "source": "M", "event_seq": 2, "bag_id": "B4", "epoch": 1, "tick": 5}
+{"seq": 15, "event": "DIVERT_CONFIRMED", "source": "S1", "event_seq": 2, "bag_id": "B1", "direction": "DIR_A", "epoch": 1, "tick": 5}
+{"seq": 16, "event": "DIVERT_CONFIRMED", "source": "S1", "event_seq": 3, "bag_id": "B3", "direction": "DIR_A", "epoch": 1, "tick": 5}
+{"seq": 17, "event": "FAULT", "belt": "belt-A", "old_epoch": 1, "new_epoch": 2}
+{"seq": 18, "event": "SWITCH_RECEIPT", "phase": "INTERIM", "tick": 6, "switch": "S1", "epoch": 2, "confirmed": [{"bag": "B1", "epoch": 1, "shelf": "A1", "last_seen": {"point": "M", "tick": 4}, "direction": "DIR_A"}, {"bag": "B3", "epoch": 1, "shelf": "A1", "last_seen": {"point": "M", "tick": 4}, "direction": "DIR_A"}], "possible_old": [{"bag": "B4", "epoch": 1, "shelf": "A1", "last_seen": {"point": "M", "tick": 5}, "may_pass_switches": ["S1"]}], "manual": [{"bag": "B2", "epoch": 1, "shelf": "A1", "last_seen": null, "reason": "无扫码/通过证据且处于可达窗口"}, {"bag": "B5", "epoch": 1, "shelf": "A1", "last_seen": null, "reason": "无扫码/通过证据且处于可达窗口"}], "held_rerouteable": []}
+{"seq": 19, "event": "SWITCH_RECEIPT", "phase": "FINAL", "tick": 9, "switch": "S1", "epoch": 2, "confirmed": [{"bag": "B1", "epoch": 1, "shelf": "A1", "last_seen": {"point": "M", "tick": 4}, "direction": "DIR_A"}, {"bag": "B3", "epoch": 1, "shelf": "A1", "last_seen": {"point": "M", "tick": 4}, "direction": "DIR_A"}], "possible_old": [{"bag": "B4", "epoch": 1, "shelf": "A1", "last_seen": {"point": "M", "tick": 5}, "may_pass_switches": ["S1"]}], "manual": [{"bag": "B2", "epoch": 1, "shelf": "A1", "last_seen": null, "reason": "无扫码/通过证据且处于可达窗口"}, {"bag": "B5", "epoch": 1, "shelf": "A1", "last_seen": null, "reason": "无扫码/通过证据且处于可达窗口"}], "held_rerouteable": []}
+{"seq": 20, "event": "DIVERT_CONFIRMED", "source": "S1", "event_seq": 4, "bag_id": "B4", "direction": "DIR_A", "epoch": 1, "tick": 10}
+{"seq": 21, "event": "EVIDENCE_SCAN", "source": "M", "event_seq": 4, "bag_id": "B2", "epoch": 1, "tick": 10}
+{"seq": 22, "event": "EVIDENCE_HOLD", "source": "M", "event_seq": 5, "bag_id": "B2", "tick": 10}
+{"seq": 23, "event": "EVIDENCE_SCAN", "source": "Mc", "event_seq": 0, "bag_id": "B6", "epoch": 1, "tick": 10}
+{"seq": 24, "event": "REROUTE", "bag_id": "B2", "old_epoch": 1, "new_epoch": 2, "new_shelf": "B1", "switch": "S1", "direction": "DIR_B"}
+{"seq": 25, "event": "OUTBOX", "req_id": 3, "target": "S1", "kind": "RouteInstall", "acked": false, "payload": {"epoch": 2, "routes": {"B2": "DIR_B"}, "fence_old": true, "req_id": 3}}
+{"seq": 26, "event": "OUTBOX", "req_id": 4, "target": "EB", "kind": "EpochFence", "acked": false, "payload": {"min_epoch": 2, "allowed_shelves": ["B1"], "req_id": 4}}
+{"seq": 27, "event": "OUTBOX", "req_id": 5, "target": "EA", "kind": "EpochFence", "acked": false, "payload": {"min_epoch": 2, "allowed_shelves": ["A1"], "req_id": 5}}
+{"seq": 28, "event": "EVIDENCE_SCAN", "source": "M", "event_seq": 6, "bag_id": "B5", "epoch": 1, "tick": 11}
+{"seq": 29, "event": "EVIDENCE_HOLD", "source": "M", "event_seq": 7, "bag_id": "B5", "tick": 11}
+{"seq": 30, "event": "DIVERT_CONFIRMED", "source": "Sc", "event_seq": 2, "bag_id": "B6", "direction": "DIR_C", "epoch": 1, "tick": 11}
+{"seq": 31, "event": "RESULT", "source": "EC", "event_seq": 0, "bag_id": "B6", "outcome": "SORTED", "shelf": "C1", "epoch": 1, "tick": 12}
+{"seq": 32, "event": "ACK", "req_id": 3, "source": "S1", "ok": true, "detail": ""}
+{"seq": 33, "event": "ACK", "req_id": 4, "source": "EB", "ok": true, "detail": ""}
+{"seq": 34, "event": "DIVERT_CONFIRMED", "source": "S1", "event_seq": 6, "bag_id": "B2", "direction": "DIR_B", "epoch": 2, "tick": 14}
+{"seq": 35, "event": "ACK", "req_id": 3, "source": "S1", "ok": true, "detail": ""}
+{"seq": 36, "event": "ACK", "req_id": 4, "source": "EB", "ok": true, "detail": ""}
+{"seq": 37, "event": "SWITCH_RECEIPT", "phase": "FINAL", "tick": 15, "switch": "S1", "epoch": 2, "confirmed": [{"bag": "B1", "epoch": 1, "shelf": "A1", "last_seen": {"point": "M", "tick": 4}, "direction": "DIR_A"}, {"bag": "B2", "epoch": 2, "shelf": "B1", "last_seen": {"point": "M", "tick": 10}, "direction": "DIR_B"}, {"bag": "B3", "epoch": 1, "shelf": "A1", "last_seen": {"point": "M", "tick": 4}, "direction": "DIR_A"}, {"bag": "B4", "epoch": 1, "shelf": "A1", "last_seen": {"point": "M", "tick": 5}, "direction": "DIR_A"}, {"bag": "B6", "epoch": 1, "shelf": "C1", "last_seen": {"point": "Mc", "tick": 10}, "direction": "DIR_C"}], "possible_old": [], "manual": [], "held_rerouteable": [{"bag": "B5", "epoch": 1, "shelf": "A1", "last_seen": {"point": "M", "tick": 11}, "held_at": "M"}]}
+{"seq": 38, "event": "RESULT", "source": "EA", "event_seq": 0, "bag_id": "B1", "outcome": "SORTED", "shelf": "A1", "epoch": 1, "tick": 15}
+{"seq": 39, "event": "RESULT", "source": "EA", "event_seq": 1, "bag_id": "B3", "outcome": "SORTED", "shelf": "A1", "epoch": 1, "tick": 15}
+{"seq": 40, "event": "RESULT", "source": "EA", "event_seq": 2, "bag_id": "B4", "outcome": "SORTED", "shelf": "A1", "epoch": 1, "tick": 15}
+{"seq": 41, "event": "DIVERT_REJECTED", "source": "S1", "event_seq": 8, "bag_id": "B5", "epoch": 1, "tick": 15}
+{"seq": 42, "event": "RESULT", "source": "EB", "event_seq": 2, "bag_id": "B2", "outcome": "SORTED", "shelf": "B1", "epoch": 2, "tick": 15}
+{"seq": 43, "event": "UNKNOWN_BAG", "source": "EB", "bag_id": "X9", "tick": 16}
+{"seq": 44, "event": "RESULT", "source": "EB", "event_seq": 3, "bag_id": "X9", "outcome": "REJECT_FENCED", "shelf": null, "epoch": 1, "tick": 16}
+{"seq": 45, "event": "ACK", "req_id": 5, "source": "EA", "ok": true, "detail": ""}
+{"seq": 46, "event": "ACK", "req_id": 5, "source": "EA", "ok": true, "detail": ""}

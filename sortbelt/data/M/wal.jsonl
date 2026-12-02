@@ -1,0 +1,8 @@
+{"seq": 0, "event": "SCAN", "point": "M", "bag_id": "B1", "epoch": 1}
+{"seq": 1, "event": "SCAN", "point": "M", "bag_id": "B3", "epoch": 1}
+{"seq": 2, "event": "SCAN", "point": "M", "bag_id": "B4", "epoch": 1}
+{"seq": 3, "event": "HOLD_ALL", "point": "M"}
+{"seq": 4, "event": "SCAN", "point": "M", "bag_id": "B2", "epoch": 1}
+{"seq": 5, "event": "HOLD", "point": "M", "bag_id": "B2", "epoch": 1}
+{"seq": 6, "event": "SCAN", "point": "M", "bag_id": "B5", "epoch": 1}
+{"seq": 7, "event": "HOLD", "point": "M", "bag_id": "B5", "epoch": 1}

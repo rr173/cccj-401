@@ -1,0 +1,5 @@
+{"seq": 0, "event": "FENCE", "min_epoch": 2, "allowed_shelves": ["B1"], "req_id": 4}
+{"seq": 1, "event": "FENCE", "min_epoch": 2, "allowed_shelves": ["B1"], "req_id": 4}
+{"seq": 2, "event": "SORT", "source": "EB", "bag_id": "B2", "shelf": "B1", "epoch": 2}
+{"seq": 3, "event": "REJECT_FENCED", "source": "EB", "bag_id": "X9", "epoch": 1, "shelf": null, "detail": "epoch 1 < min 2"}
+{"seq": 4, "event": "DUP_IGNORE", "bag_id": "X9", "reason": "permanently rejected"}

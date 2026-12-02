@@ -1,0 +1,5 @@
+{"seq": 0, "event": "SORT", "source": "EA", "bag_id": "B1", "shelf": "A1", "epoch": 1}
+{"seq": 1, "event": "SORT", "source": "EA", "bag_id": "B3", "shelf": "A1", "epoch": 1}
+{"seq": 2, "event": "SORT", "source": "EA", "bag_id": "B4", "shelf": "A1", "epoch": 1}
+{"seq": 3, "event": "FENCE", "min_epoch": 2, "allowed_shelves": ["A1"], "req_id": 5}
+{"seq": 4, "event": "FENCE", "min_epoch": 2, "allowed_shelves": ["A1"], "req_id": 5}
