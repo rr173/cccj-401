@@ -1,0 +1,18 @@
+{"seq": 0, "event": "TRUCK_REGISTERED", "truck_id": "T-01", "stops": ["A", "B", "C"], "lanes": [{"lane_id": "L1", "capacity": 3}, {"lane_id": "L2", "capacity": 2}], "weight_limit": 100}
+{"seq": 1, "event": "TRUCK_REGISTERED", "truck_id": "T-02", "stops": ["A", "B"], "lanes": [{"lane_id": "L3", "capacity": 4}], "weight_limit": 200}
+{"seq": 2, "event": "ORDER_REGISTERED", "order_id": "O-101", "priority": 1, "branch": "A", "bags": ["a1", "a2"], "weights": {"a1": 10, "a2": 10}}
+{"seq": 3, "event": "ORDER_REGISTERED", "order_id": "O-102", "priority": 2, "branch": "B", "bags": ["b1"], "weights": {"b1": 20}}
+{"seq": 4, "event": "ORDER_REGISTERED", "order_id": "O-103", "priority": 3, "branch": "C", "bags": ["c1"], "weights": {"c1": 30}}
+{"seq": 5, "event": "ORDER_REGISTERED", "order_id": "O-104", "priority": 4, "branch": "C", "bags": ["c2"], "weights": {"c2": 5}}
+{"seq": 6, "event": "PLAN_ISSUED", "revision": 1, "greedy_order": ["O-101", "O-102", "O-103"], "accepted": ["O-101", "O-102", "O-103"], "waiting": [], "plan": {"T-01": {"L1": ["c1", "b1", "a1"], "L2": ["a2"]}}}
+{"seq": 7, "event": "BAG_LOADED", "op_id": "LOAD-001", "truck_id": "T-01", "lane_id": "L1", "bag_id": "c1"}
+{"seq": 8, "event": "BAG_LOADED", "op_id": "LOAD-002", "truck_id": "T-01", "lane_id": "L1", "bag_id": "b1"}
+{"seq": 9, "event": "BAG_LOADED", "op_id": "LOAD-003", "truck_id": "T-01", "lane_id": "L1", "bag_id": "a1"}
+{"seq": 10, "event": "BAG_LOADED", "op_id": "LOAD-004", "truck_id": "T-01", "lane_id": "L2", "bag_id": "a2"}
+{"seq": 11, "event": "PLAN_ISSUED", "revision": 2, "greedy_order": ["O-101", "O-102", "O-103", "O-104"], "accepted": ["O-101", "O-102", "O-103"], "waiting": [{"order_id": "O-104", "reason_code": "LIFO_ORDER", "detail": "T-01 有空位/限重但单端卸货顺序冲突：c2（C馆·第3停）不能放进 L2 的空余位：该道最外侧已是第1停 A馆的已装袋 a2，把第3停的袋装到它外侧会在到站时挡住先停靠馆"}], "plan": {"T-01": {"L1": ["c1", "b1", "a1"], "L2": ["a2"]}}}
+{"seq": 12, "event": "BAG_UNLOADED", "op_id": "UNLOAD-001", "truck_id": "T-01", "lane_id": "L2", "bag_id": "a2", "plan_revision": 3}
+{"seq": 13, "event": "PLAN_ISSUED", "revision": 3, "greedy_order": ["O-101", "O-102", "O-103", "O-104"], "accepted": ["O-101", "O-102", "O-103", "O-104"], "waiting": [], "plan": {"T-01": {"L1": ["c1", "b1", "a1"], "L2": ["c2", "a2"]}}}
+{"seq": 14, "event": "BAG_LOADED", "op_id": "LOAD-005", "truck_id": "T-01", "lane_id": "L2", "bag_id": "c2"}
+{"seq": 15, "event": "BAG_LOADED", "op_id": "LOAD-006", "truck_id": "T-01", "lane_id": "L2", "bag_id": "a2"}
+{"seq": 16, "event": "TRUCK_SEALED", "op_id": "SEAL-001", "truck_id": "T-01", "manifest": {"manifest_id": "SEAL-T-01-SEAL-001", "op_id": "SEAL-001", "truck_id": "T-01", "stops": ["A", "B", "C"], "stops_detail": [{"stop_index": 1, "branch": "A", "orders": ["O-101"], "bags": ["a1", "a2"], "bag_lanes": ["L1", "L2"]}, {"stop_index": 2, "branch": "B", "orders": ["O-102"], "bags": ["b1"], "bag_lanes": ["L1"]}, {"stop_index": 3, "branch": "C", "orders": ["O-103", "O-104"], "bags": ["c1", "c2"], "bag_lanes": ["L1", "L2"]}], "order_ids": ["O-101", "O-102", "O-103", "O-104"], "bags": ["a1", "a2", "b1", "c1", "c2"], "lane_final": {"L1": ["c1", "b1", "a1"], "L2": ["c2", "a2"]}, "weight": 75}}
+{"seq": 17, "event": "PLAN_ISSUED", "revision": 4, "greedy_order": [], "accepted": [], "waiting": [], "plan": {}}

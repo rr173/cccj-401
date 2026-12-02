@@ -1,0 +1,23 @@
+{"seq": 0, "event": "OUTBOX", "req_id": 1, "target": "S1", "kind": "RouteInstall", "acked": false, "payload": {"epoch": 1, "routes": {"a1": "DIR_A", "a2": "DIR_A", "b1": "DIR_B", "c1": "DIR_C", "c2": "DIR_C"}, "fence_old": false, "req_id": 1}}
+{"seq": 1, "event": "DISPATCH", "bag_id": "a1", "epoch": 1, "shelf": "SHELF_A", "switch": "S1", "direction": "DIR_A"}
+{"seq": 2, "event": "DISPATCH", "bag_id": "a2", "epoch": 1, "shelf": "SHELF_A", "switch": "S1", "direction": "DIR_A"}
+{"seq": 3, "event": "DISPATCH", "bag_id": "b1", "epoch": 1, "shelf": "SHELF_B", "switch": "S1", "direction": "DIR_B"}
+{"seq": 4, "event": "DISPATCH", "bag_id": "c1", "epoch": 1, "shelf": "SHELF_C", "switch": "S1", "direction": "DIR_C"}
+{"seq": 5, "event": "DISPATCH", "bag_id": "c2", "epoch": 1, "shelf": "SHELF_C", "switch": "S1", "direction": "DIR_C"}
+{"seq": 6, "event": "ACK", "req_id": 1, "source": "S1", "ok": true, "detail": ""}
+{"seq": 7, "event": "EVIDENCE_SCAN", "source": "M", "event_seq": 0, "bag_id": "a1", "epoch": 1, "tick": 2}
+{"seq": 8, "event": "EVIDENCE_SCAN", "source": "M", "event_seq": 1, "bag_id": "a2", "epoch": 1, "tick": 3}
+{"seq": 9, "event": "DIVERT_CONFIRMED", "source": "S1", "event_seq": 1, "bag_id": "a1", "direction": "DIR_A", "epoch": 1, "tick": 3}
+{"seq": 10, "event": "EVIDENCE_SCAN", "source": "M", "event_seq": 2, "bag_id": "b1", "epoch": 1, "tick": 4}
+{"seq": 11, "event": "ACK", "req_id": 1, "source": "S1", "ok": true, "detail": ""}
+{"seq": 12, "event": "DIVERT_CONFIRMED", "source": "S1", "event_seq": 3, "bag_id": "a2", "direction": "DIR_A", "epoch": 1, "tick": 4}
+{"seq": 13, "event": "RESULT", "source": "EA", "event_seq": 0, "bag_id": "a1", "outcome": "SORTED", "shelf": "SHELF_A", "epoch": 1, "tick": 4}
+{"seq": 14, "event": "EVIDENCE_SCAN", "source": "M", "event_seq": 3, "bag_id": "c1", "epoch": 1, "tick": 5}
+{"seq": 15, "event": "DIVERT_CONFIRMED", "source": "S1", "event_seq": 4, "bag_id": "b1", "direction": "DIR_B", "epoch": 1, "tick": 5}
+{"seq": 16, "event": "RESULT", "source": "EA", "event_seq": 1, "bag_id": "a2", "outcome": "SORTED", "shelf": "SHELF_A", "epoch": 1, "tick": 5}
+{"seq": 17, "event": "DIVERT_CONFIRMED", "source": "S1", "event_seq": 5, "bag_id": "c1", "direction": "DIR_C", "epoch": 1, "tick": 6}
+{"seq": 18, "event": "RESULT", "source": "EB", "event_seq": 0, "bag_id": "b1", "outcome": "SORTED", "shelf": "SHELF_B", "epoch": 1, "tick": 6}
+{"seq": 19, "event": "RESULT", "source": "EC", "event_seq": 0, "bag_id": "c1", "outcome": "SORTED", "shelf": "SHELF_C", "epoch": 1, "tick": 7}
+{"seq": 20, "event": "EVIDENCE_SCAN", "source": "M", "event_seq": 4, "bag_id": "c2", "epoch": 1, "tick": 12}
+{"seq": 21, "event": "DIVERT_CONFIRMED", "source": "S1", "event_seq": 6, "bag_id": "c2", "direction": "DIR_C", "epoch": 1, "tick": 13}
+{"seq": 22, "event": "RESULT", "source": "EC", "event_seq": 1, "bag_id": "c2", "outcome": "SORTED", "shelf": "SHELF_C", "epoch": 1, "tick": 14}
