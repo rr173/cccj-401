@@ -1,0 +1,5 @@
+{"seq": 0, "event": "SCAN", "point": "M", "bag_id": "BA", "epoch": 1}
+{"seq": 1, "event": "SCAN", "point": "M", "bag_id": "BB", "epoch": 1}
+{"seq": 2, "event": "SCAN", "point": "M", "bag_id": "BC", "epoch": 1}
+{"seq": 3, "event": "SCAN", "point": "M", "bag_id": "BD", "epoch": 1}
+{"seq": 4, "event": "SCAN", "point": "M", "bag_id": "BX", "epoch": 1}

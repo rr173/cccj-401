@@ -17,6 +17,9 @@ python3 -I scenario.py            # 端到端分拣故障场景 + 20 项断言�
 python3 -I test_main_recovery.py  # 主台冷启动重放恢复 + 10 项断言（自行清空 ../data）
 python3 -I loading_demo.py        # 排车/堵单/卸袋/重排/装齐/封车可复跑示例 + 59 项断言
 python3 -I test_loading.py        # 排车子系统规则/幂等/恢复验收 + 43 项断言（WAL 用临时目录）
+python3 -I recall_demo.py         # 到馆召回：开袋登记/重叠核查/召回/借还/并发顺序 + 65 项断言
+python3 -I test_recall.py         # 召回服务规则/推断/矛盾拒绝/重启/并发审计/CLI + 89 项断言（临时目录）
+python3 -I recall_cli.py board    # 召回服务本地命令行入口（默认读 ../data_recall/RECALL/wal.jsonl）
 ```
 
 `-I` 隔离模式运行；原分拣各节点的 WAL 在 `../data/<节点>/wal.jsonl`
@@ -156,6 +159,149 @@ python3 -I test_loading.py        # 排车子系统规则/幂等/恢复验收 + 
 三类操作幂等与冷启动恢复、部分装载钉车、未开始订单留待下一车、限重拒绝、
 整单跨货道同车、封存车退出排车。
 
+## 到馆后的召回服务（`recall.py`）
+
+在分拣与封车流程之上新增的**分馆到馆召回子系统**：配送车把封车清单上的
+运输袋送到分馆后，馆员可能把几袋书倒在同一张工作台贴本馆条码，只保留
+每袋原有册数。某袋被召回时，服务台按「全部资料下仍可能的归属」决定管控，
+回答三个问题：哪些书必须停止外借（在馆→扣留）、哪些已借出要联系读者
+（外借→待联系并显示借阅人）、新核查能放行哪些书。`recall.py` 是独立
+事件溯源服务（自己的 `data_recall/RECALL/wal.jsonl`），**不修改**原有
+分拣/装车模块；`recall_demo.py` 直接复用 `loading.LoadingYard` 封出的真实
+`SealManifest`（并真的把上游袋送过分拣带）作为召回对象。
+
+### 领域模型与关键不变量
+
+- **袋的全局标识 = `(封车清单号 manifest_id, 袋号 bag_id)`**。召回服务
+  通过 `register_manifest` / `import_seal_manifest(SealManifest)` /
+  `import_loading_yard(LoadingYard)` 知道清单；清单每个停靠馆下列出本馆
+  应取出的袋（来自封车清单 `stops_detail`）。
+- **开袋登记 `open_registration(reg_id, branch, bags, counts, barcodes)`**：
+  提交收货馆、与袋对齐的正整数册数、本批系统内唯一条码。强校验：
+  一次登记 **≤16 册**；`sum(counts) == len(barcodes)`；条码批内/跨登记
+  全局唯一；每个袋必须在已知清单中且**清单为它列出的收货馆 == 登记馆**
+  （否则 `BranchMismatch`）；每个 `(清单号,袋号)` **只能登记一次**
+  （`BagAlreadyRegistered`）；登记号/操作号幂等。
+- **归属 CSP**：登记时每册恰好属于其中一袋但归属未知。变量是条码，域是
+  登记内的袋；硬约束是各袋精确册数（配额和=条码数）。
+- **核查记录 `add_verification(record_id, reg_id, bag, group, k)`**：
+  补交一条「指定条码组 `S` 中恰有 `k` 册来自指定袋」的基数等式
+  （`0 ≤ k ≤ |S|`，组与袋都必须属于该登记）。新记录先与**全部已接受
+  记录 + 袋册数**一起做可满足性求解；矛盾则抛 `VerificationContradiction`，
+  **整笔拒绝、不写 WAL、不改内存**，原有管控继续有效。
+- **推断引擎 `analyze_theory`**：n≤16，按固定条码顺序做记忆化回溯
+  （状态 `(已分配位, 各袋已用配额, 各核查已满足计数)` + 剩余可满足区间
+  剪枝），再沿所有能到达可行叶的转移前向收集每个条码在**所有解**中
+  可能落入的袋集合 `possible[b]`；不枚举可能多达 n! 的归属排列。
+  - `possible[b] == {g}` ⇒ 条码 **确定来自袋 g**；
+  - `g ∈ possible[b]` 且不唯一 ⇒ **仍有可能来自袋 g**。
+- **召回 `recall_bag(manifest_id, bag_id)`** 针对清单中的某一袋，可早于
+  开袋登记（召回本身不改变归属理论）。`recall_view` 对未登记袋返回
+  `UNREGISTERED`；登记后给出该袋的 `definite` / `possible` 两个条码集。
+- **管控口径是可能性（求并集）**：对登记 R 的已召回袋集合 Q，条码 b
+  受控当且仅当 `possible[b] ∩ Q ≠ ∅`——只要存在一种符合全部资料的归属
+  让它来自任一已召回袋，就拦住新借出（`LoanBlocked`）。核查只能收缩
+  可行集，因此证据一旦把 b 从所有已召回袋的可能集合中排除，管控**自动
+  解除**；借阅事实（`LOAN_ISSUED/BOOK_RETURNED`）原样保留。
+- **借还**：`loan_book(barcode, reader_id, op_id=None)` 校验条码已登记、
+  无未还借阅（`AlreadyLoaned`）、当前不受控；成功写 `LOAN_ISSUED`
+  （回执带 WAL `wal_seq`）。被拒借出写 `LOAN_DENIED` 审计
+  （`RECALL_CONTROL/ALREADY_LOANED/UNKNOWN_BARCODE` + 管控袋）后抛异常。
+  `return_book(barcode)` 不看管控状态、照常关闭未还借阅；归还后该书按
+  当前推断重新归类：仍受控→看板「扣留」，已排除→回馆可借。
+- **看板**：`board_text()` / `affected_books()` 把每册分为
+  `DETAIN`（在馆扣留）/ `CONTACT`（外借待联系，带 `borrower`）/
+  `FREE`（含证据自动解除者，若仍在借则带借阅人说明事实保留）；
+  `detain_list()` / `contact_list()` / `released_list()` 供程序消费。
+- **同一处理顺序**：服务台一把 `threading.RLock` 把「校验—决策—WAL
+  append」串成全局串行段，WAL 事件 `seq` 即全序；所有命令（含并发线程）
+  都按这个顺序观察状态。`audit_wal_events(events)` 重放任意 RECALL WAL
+  前缀，独立重算每条 `LOAN_ISSUED/LOAN_DENIED/BOOK_RETURNED` 在当时
+  顺序下是否合法，返回 `ok` 与逐条 `checks`（demo 阶段 8 与测试第 5 节
+  用真实线程压测并审计）。
+- **持久化与幂等**：清单导入、登记、核查、召回、借出、归还与拒绝审计都
+  追加到 `DurableLog("RECALL", <root>)/wal.jsonl`（先 fsync 再改内存）；
+  新建 `RecallDesk` 重放即恢复清单/登记/核查/召回/未还借阅/`op_index`，
+  推断结论由事件重新计算。所有写命令支持可选 `op_id`，同编号重送校验
+  载荷一致后返回首次回执（进程内与跨重启均幂等）；业务自然键
+  （reg_id/record_id/袋键）也各自唯一。
+
+### 需求 → 实现对照
+
+| 需求 | 实现位置 / 机制 |
+| --- | --- |
+| 袋由清单号+袋号标识、只能清单收货馆登记、每袋一次 | `RecallDesk.register_manifest/import_seal_manifest`、`open_registration` 的 `branch_of` 授权与 `reg_by_bagkey` 唯一校验 |
+| 登记四要素 + ≤16 册 + 册数和=条码数 + 条码系统唯一 | `open_registration` 全部强校验（`MAX_BOOKS_PER_REGISTRATION=16`、`barcode_reg` 全局索引） |
+| 每册恰属一袋、登记时归属未知 | 精确配额 CSP + `analyze_theory` 全解可能集 |
+| 补交「组中恰 k 册来自指定袋」核查 | `add_verification`（基数等式 `(mask, bag_j, k)`） |
+| 全部记录与册数同时成立；矛盾整笔拒绝、管控继续 | 接受前整体 `analyze_theory` 试解；失败抛 `VerificationContradiction`，不 append、不改状态 |
+| 召回可早于登记；清单区分未登记/确定/可能 | `recall_bag` 不要求登记；`recall_view` 的 `UNREGISTERED` 与 `Analysis.bag_barcodes` 三类划分 |
+| 存在任一可行归属来自已召回袋即拦新借 | `control_state` 的 `possible[i] ∩ recalled_indices`；`loan_book` 抛 `LoanBlocked` + `LOAN_DENIED` 审计 |
+| 按条码借读者、同册至多一笔未还 | `open_loans` 字典 + `AlreadyLoaned`；`LOAN_ISSUED/BOOK_RETURNED` 事件重建 |
+| 变动后在馆→扣留、外借→待联系带借阅人 | `affected_books/detain_list/contact_list/board_text` |
+| 归还照常；仍受影响归还后转扣留 | `return_book` 不查管控；归还后由派生状态归入 DETAIN（demo 阶段 6 演示 b05/b08） |
+| 证据排除所有召回袋后自动解除、借阅事实保留 | 核查收缩可能集后 `released` 变化回执 + `released_list`（含在借者借阅人）；借还事件不删不改 |
+| 并发借出与召回/核查对应同一处理顺序 | 全局 RLock 串行化 + WAL seq 全序 + `audit_wal_events` 前缀重放核验；demo 6 线程、test 并发节 |
+| 成功资料与借还状态重启生效 | RECALL WAL 事件溯源 `_rebuild`；test 第 4 节跨重启断言与 op 重放 |
+| 保留分拣/封车流程 | 未改 `main.py/nodes.py/network.py/loading.py`；demo 复用真实分拣带与 `LoadingYard` 封车产物 |
+| 本地可调用入口 | `recall_cli.py`（manifest/open/verify/recall/loan/return/board/status/audit 子命令，退出码 0/2/3） |
+| 可复跑示例演示重叠核查共同影响召回与归还变化 | `recall_demo.py`（每次清空 `../data_recall`，65 项断言，连跑稳定） |
+
+### 可复跑示例演示了什么
+
+`python3 -I recall_demo.py`（每次清空 `../data_recall`，末尾 65 项断言；
+已连续 3 次复跑全绿）先用原分拣带把 `BA/BB/BC/BD/BX` 五袋真的送过
+M→S1→EA/EB 落架，再用 `LoadingYard` 排车、扫码、封出 M1
+（`SEAL-T-RC1-SEAL-RC-1`：甲馆 BA/BB/BC、乙馆 BD）与 M2
+（`SEAL-T-RC2-SEAL-RC-2`：甲馆 BX）。召回故事用 10 册条码 b01..b10、
+袋册数 BA=4 / BB=3（召回）/ BC=3 刻意逼出题目要求的两个情节：
+
+- **重叠核查共同影响召回**：召回 BB 后 10 册全可能受控；V-01
+  （`{b01..b04}` 中 BA=4）先把 b01..b04 确定到非召回的 BA 而放行；
+  V-02（`{b05,b06,b07,b08}` 中 BB=2）与 V-03
+  （`{b07,b08,b09,b10}` 中 BB=2）共享 `{b07,b08}`，联合配额推出
+  「(b05,b06)/(b07,b08)/(b09,b10) 每对恰一册在 BB」；矛盾记录 V-X
+  （`{b05,b09,b10}` 中 BB=0）被整笔拒绝且管控不变；V-04
+  （`{b05,b06,b07}` 中 BB=1）与前述重叠资料合流，才把 **b08 逼成
+  确定来自 BB**、把 **b07 逼成确定来自 BC 而自动放行**，b05/b06、
+  b09/b10 仍成对可能。
+- **归还后清单变化**：召回时 b01→林小夏、b05→陈默、b08→周雨三笔
+  在借（待联系）。证据放行 b01 后其待联系标记自动消失、借阅事实保留；
+  林归还 b01 → 正常回馆并可再借给孙可；陈默归还仍可能召回的 b05、
+  周雨归还确定召回的 b08 → 两册先后从「待联系」转入「扣留」，待联系
+  清零；再借 b05/b08 仍被拦，放行的 b07/b01 可新借。
+- 另演示 M2/BX **召回先于登记**（看板 `UNREGISTERED` → 登记
+  REG-002 后 x01/x02 确定召回）、6 线程并发竞争的真实串行顺序与
+  WAL 审计、召回台重启恢复、以及 `recall_cli.py board/audit` 读同一
+  WAL 的本地入口。
+
+`python3 -I test_recall.py`（89 项，WAL 全在临时目录）另覆盖：推断引擎
+边界（配额/基数/不可满足）、登记校验矩阵与越馆/重复袋/条码唯一、核查
+矛盾原子性、重叠推导、召回视图三态、借还与管控联动、重启与 op 幂等、
+多线程并发审计、与真实 `SealManifest`/`LoadingYard` 的集成、CLI 子进程
+端到端。
+
+### 命令行入口
+
+```bash
+# 所有命令共享 <root>/RECALL/wal.jsonl（默认 ../data_recall），每次调用新进程重放
+python3 -I recall_cli.py --root /tmp/rc manifest add --id M1 \
+    --deliver A:BA,BB,BC --deliver B:BD
+python3 -I recall_cli.py --root /tmp/rc open --reg R1 --branch A \
+    --bag M1:BA:4 --bag M1:BB:3 --bag M1:BC:3 \
+    --barcodes b01,b02,b03,b04,b05,b06,b07,b08,b09,b10
+python3 -I recall_cli.py --root /tmp/rc recall --manifest M1 --bag BB --reason 批次召回
+python3 -I recall_cli.py --root /tmp/rc verify --reg R1 --id V1 --bag M1:BA \
+    --group b01,b02,b03,b04 --count 4
+python3 -I recall_cli.py --root /tmp/rc loan --barcode b05 --reader R1002
+python3 -I recall_cli.py --root /tmp/rc return --barcode b05
+python3 -I recall_cli.py --root /tmp/rc board     # 召回清单 + 扣留/待联系/解除看板
+python3 -I recall_cli.py --root /tmp/rc audit     # 重放 WAL 核对全部借出决策顺序
+```
+
+`manifest add --json manifest.json` 还可直接导入 `SealManifest.to_dict()`
+形状的清单文件（含 `stops_detail`）。业务拒绝退出码 2，IO/JSON 错误 3。
+
 ## 文件
 
 - `storage.py` — 每节点独立目录的追加式 WAL（逻辑磁盘）
@@ -169,7 +315,20 @@ python3 -I test_loading.py        # 排车子系统规则/幂等/恢复验收 + 
 - `loading_demo.py` — 排车堵单→卸袋→重排→装齐封车可复跑示例（复用原分拣
   流程）与 59 项验收，WAL 在 `../data_loading/`（运行前自动清空）
 - `test_loading.py` — 排车子系统 43 项规则/幂等/恢复验收（WAL 用临时目录）
+- `recall.py` — 到馆召回子系统：封车清单导入、开袋登记校验、核查基数约束、
+  归属 CSP 推断（确定/可能）、召回可能性管控、借还与扣留/待联系看板、
+  WAL 事件溯源恢复、并发串行顺序与 `audit_wal_events` 前缀审计、CLI 清单 JSON 载入
+- `recall_cli.py` — 召回服务本地命令行入口（manifest/open/verify/recall/
+  loan/return/board/status/audit），每次调用重放同一 WAL
+- `recall_demo.py` — 到馆召回可复跑示例（复用原分拣+封车产出 M1/M2，
+  重叠核查共同影响召回、归还后清单变化、6 线程并发审计、重启与 CLI）
+  与 65 项验收，WAL 在 `../data_recall/`（运行前自动清空）
+- `test_recall.py` — 召回服务 89 项推断/校验/矛盾拒绝/管控/借还/重启/
+  并发审计/封车集成/CLI 验收（WAL 用临时目录）
 
 数据目录：`data/<节点>/wal.jsonl` 为原分拣各节点独立 WAL；
 `data_loading/LOADING/wal.jsonl` 为装车台 WAL，`data_loading/sort/<节点>/`
-为装车示例中复用的分拣流程 WAL（均为模拟产物，可随时删除或由脚本重建）。
+为装车示例中复用的分拣流程 WAL；`data_recall/RECALL/wal.jsonl` 为召回服务
+WAL，`data_recall/upstream/` 为召回示例复用的分拣/封车上游 WAL，
+`data_recall/race/RACE/wal.jsonl` 为并发顺序审计现场（均为模拟产物，
+可随时删除或由脚本重建）。

@@ -1,0 +1,14 @@
+{"seq": 0, "event": "TRUCK_REGISTERED", "truck_id": "T-RC1", "stops": ["A", "B"], "lanes": [{"lane_id": "L1", "capacity": 6}], "weight_limit": 1000}
+{"seq": 1, "event": "ORDER_REGISTERED", "order_id": "O-RCA", "priority": 1, "branch": "A", "bags": ["BA", "BB", "BC"], "weights": {"BA": 10, "BB": 10, "BC": 10}}
+{"seq": 2, "event": "ORDER_REGISTERED", "order_id": "O-RCB", "priority": 2, "branch": "B", "bags": ["BD"], "weights": {"BD": 10}}
+{"seq": 3, "event": "PLAN_ISSUED", "revision": 1, "greedy_order": ["O-RCA", "O-RCB"], "accepted": ["O-RCA", "O-RCB"], "waiting": [], "plan": {"T-RC1": {"L1": ["BD", "BA", "BB", "BC"]}}}
+{"seq": 4, "event": "BAG_LOADED", "op_id": "RC-LOAD-1-001", "truck_id": "T-RC1", "lane_id": "L1", "bag_id": "BD"}
+{"seq": 5, "event": "BAG_LOADED", "op_id": "RC-LOAD-1-002", "truck_id": "T-RC1", "lane_id": "L1", "bag_id": "BA"}
+{"seq": 6, "event": "BAG_LOADED", "op_id": "RC-LOAD-1-003", "truck_id": "T-RC1", "lane_id": "L1", "bag_id": "BB"}
+{"seq": 7, "event": "BAG_LOADED", "op_id": "RC-LOAD-1-004", "truck_id": "T-RC1", "lane_id": "L1", "bag_id": "BC"}
+{"seq": 8, "event": "TRUCK_SEALED", "op_id": "SEAL-RC-1", "truck_id": "T-RC1", "manifest": {"manifest_id": "SEAL-T-RC1-SEAL-RC-1", "op_id": "SEAL-RC-1", "truck_id": "T-RC1", "stops": ["A", "B"], "stops_detail": [{"stop_index": 1, "branch": "A", "orders": ["O-RCA"], "bags": ["BC", "BB", "BA"], "bag_lanes": ["L1", "L1", "L1"]}, {"stop_index": 2, "branch": "B", "orders": ["O-RCB"], "bags": ["BD"], "bag_lanes": ["L1"]}], "order_ids": ["O-RCA", "O-RCB"], "bags": ["BC", "BB", "BA", "BD"], "lane_final": {"L1": ["BD", "BA", "BB", "BC"]}, "weight": 40}}
+{"seq": 9, "event": "TRUCK_REGISTERED", "truck_id": "T-RC2", "stops": ["A"], "lanes": [{"lane_id": "L1", "capacity": 2}], "weight_limit": 200}
+{"seq": 10, "event": "ORDER_REGISTERED", "order_id": "O-RCX", "priority": 3, "branch": "A", "bags": ["BX"], "weights": {"BX": 5}}
+{"seq": 11, "event": "PLAN_ISSUED", "revision": 2, "greedy_order": ["O-RCX"], "accepted": ["O-RCX"], "waiting": [], "plan": {"T-RC2": {"L1": ["BX"]}}}
+{"seq": 12, "event": "BAG_LOADED", "op_id": "RC-LOAD-2-001", "truck_id": "T-RC2", "lane_id": "L1", "bag_id": "BX"}
+{"seq": 13, "event": "TRUCK_SEALED", "op_id": "SEAL-RC-2", "truck_id": "T-RC2", "manifest": {"manifest_id": "SEAL-T-RC2-SEAL-RC-2", "op_id": "SEAL-RC-2", "truck_id": "T-RC2", "stops": ["A"], "stops_detail": [{"stop_index": 1, "branch": "A", "orders": ["O-RCX"], "bags": ["BX"], "bag_lanes": ["L1"]}], "order_ids": ["O-RCX"], "bags": ["BX"], "lane_final": {"L1": ["BX"]}, "weight": 5}}

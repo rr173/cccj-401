@@ -1,0 +1,23 @@
+{"seq": 0, "event": "MANIFEST_IMPORTED", "manifest_id": "SEAL-T-RC1-SEAL-RC-1", "truck_id": "T-RC1", "source": "seal", "deliveries": [{"branch": "A", "bags": ["BC", "BB", "BA"]}, {"branch": "B", "bags": ["BD"]}], "op_id": "IMP-M1"}
+{"seq": 1, "event": "REGISTRATION_OPENED", "reg_id": "REG-001", "branch": "A", "bags": [{"manifest_id": "SEAL-T-RC1-SEAL-RC-1", "bag_id": "BA", "count": 4}, {"manifest_id": "SEAL-T-RC1-SEAL-RC-1", "bag_id": "BB", "count": 3}, {"manifest_id": "SEAL-T-RC1-SEAL-RC-1", "bag_id": "BC", "count": 3}], "barcodes": ["b01", "b02", "b03", "b04", "b05", "b06", "b07", "b08", "b09", "b10"], "op_id": "OPEN-REG-001"}
+{"seq": 2, "event": "LOAN_ISSUED", "barcode": "b01", "reader_id": "读者-林小夏", "op_id": "LOAN-B01-LIN"}
+{"seq": 3, "event": "LOAN_ISSUED", "barcode": "b05", "reader_id": "读者-陈默", "op_id": "LOAN-B05-CHEN"}
+{"seq": 4, "event": "LOAN_ISSUED", "barcode": "b08", "reader_id": "读者-周雨", "op_id": "LOAN-B08-ZHOU"}
+{"seq": 5, "event": "LOAN_DENIED", "barcode": "b01", "reader_id": "读者-外人", "reason_code": "ALREADY_LOANED", "detail": "b01 已借给读者 读者-林小夏（WAL seq=2），同一册同时只能有一笔未还借阅", "controlling": []}
+{"seq": 6, "event": "LOAN_DENIED", "barcode": "b99", "reader_id": "读者-X", "reason_code": "UNKNOWN_BARCODE", "detail": "条码 b99 不属于任何开袋登记批次", "controlling": []}
+{"seq": 7, "event": "RECALL_ISSUED", "manifest_id": "SEAL-T-RC1-SEAL-RC-1", "bag_id": "BB", "reason": "出版社 2026 年第 3 批召回（模拟）", "op_id": "RECALL-BB-1"}
+{"seq": 8, "event": "LOAN_DENIED", "barcode": "b03", "reader_id": "读者-赵启", "reason_code": "RECALL_CONTROL", "detail": "书 b03 存在符合全部资料的归属使其可能来自已召回袋（SEAL-T-RC1-SEAL-RC-1/BB），按可能性口径停止新借出", "controlling": [{"manifest_id": "SEAL-T-RC1-SEAL-RC-1", "bag_id": "BB"}]}
+{"seq": 9, "event": "VERIFICATION_ACCEPTED", "record_id": "V-01", "reg_id": "REG-001", "bag_index": 0, "bag": {"manifest_id": "SEAL-T-RC1-SEAL-RC-1", "bag_id": "BA"}, "group": ["b01", "b02", "b03", "b04"], "count": 4, "op_id": "VER-V01"}
+{"seq": 10, "event": "VERIFICATION_ACCEPTED", "record_id": "V-02", "reg_id": "REG-001", "bag_index": 1, "bag": {"manifest_id": "SEAL-T-RC1-SEAL-RC-1", "bag_id": "BB"}, "group": ["b05", "b06", "b07", "b08"], "count": 2, "op_id": null}
+{"seq": 11, "event": "VERIFICATION_ACCEPTED", "record_id": "V-03", "reg_id": "REG-001", "bag_index": 1, "bag": {"manifest_id": "SEAL-T-RC1-SEAL-RC-1", "bag_id": "BB"}, "group": ["b07", "b08", "b09", "b10"], "count": 2, "op_id": null}
+{"seq": 12, "event": "VERIFICATION_ACCEPTED", "record_id": "V-04", "reg_id": "REG-001", "bag_index": 1, "bag": {"manifest_id": "SEAL-T-RC1-SEAL-RC-1", "bag_id": "BB"}, "group": ["b05", "b06", "b07"], "count": 1, "op_id": null}
+{"seq": 13, "event": "BOOK_RETURNED", "barcode": "b01", "reader_id": "读者-林小夏", "loan_seq": 2, "op_id": "RET-B01-LIN"}
+{"seq": 14, "event": "BOOK_RETURNED", "barcode": "b05", "reader_id": "读者-陈默", "loan_seq": 3, "op_id": "RET-B05-CHEN"}
+{"seq": 15, "event": "BOOK_RETURNED", "barcode": "b08", "reader_id": "读者-周雨", "loan_seq": 4, "op_id": "RET-B08-ZHOU"}
+{"seq": 16, "event": "LOAN_DENIED", "barcode": "b05", "reader_id": "读者-新", "reason_code": "RECALL_CONTROL", "detail": "书 b05 存在符合全部资料的归属使其可能来自已召回袋（SEAL-T-RC1-SEAL-RC-1/BB），按可能性口径停止新借出", "controlling": [{"manifest_id": "SEAL-T-RC1-SEAL-RC-1", "bag_id": "BB"}]}
+{"seq": 17, "event": "LOAN_DENIED", "barcode": "b08", "reader_id": "读者-新", "reason_code": "RECALL_CONTROL", "detail": "书 b08 存在符合全部资料的归属使其可能来自已召回袋（SEAL-T-RC1-SEAL-RC-1/BB），按可能性口径停止新借出", "controlling": [{"manifest_id": "SEAL-T-RC1-SEAL-RC-1", "bag_id": "BB"}]}
+{"seq": 18, "event": "LOAN_ISSUED", "barcode": "b07", "reader_id": "读者-吴迪", "op_id": "LOAN-B07-WU"}
+{"seq": 19, "event": "LOAN_ISSUED", "barcode": "b01", "reader_id": "读者-孙可", "op_id": "LOAN-B01-SUN"}
+{"seq": 20, "event": "MANIFEST_IMPORTED", "manifest_id": "SEAL-T-RC2-SEAL-RC-2", "truck_id": "T-RC2", "source": "seal", "deliveries": [{"branch": "A", "bags": ["BX"]}], "op_id": "IMP-M2"}
+{"seq": 21, "event": "RECALL_ISSUED", "manifest_id": "SEAL-T-RC2-SEAL-RC-2", "bag_id": "BX", "reason": "另一批次召回（模拟）", "op_id": "RECALL-BX-1"}
+{"seq": 22, "event": "REGISTRATION_OPENED", "reg_id": "REG-002", "branch": "A", "bags": [{"manifest_id": "SEAL-T-RC2-SEAL-RC-2", "bag_id": "BX", "count": 2}], "barcodes": ["x01", "x02"], "op_id": "OPEN-REG-002"}

@@ -1,0 +1,4 @@
+{"seq": 0, "event": "SORT", "source": "EA", "bag_id": "BA", "shelf": "SHELF_A", "epoch": 1}
+{"seq": 1, "event": "SORT", "source": "EA", "bag_id": "BB", "shelf": "SHELF_A", "epoch": 1}
+{"seq": 2, "event": "SORT", "source": "EA", "bag_id": "BC", "shelf": "SHELF_A", "epoch": 1}
+{"seq": 3, "event": "SORT", "source": "EA", "bag_id": "BX", "shelf": "SHELF_A", "epoch": 1}
