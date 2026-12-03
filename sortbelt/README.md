@@ -20,13 +20,18 @@ python3 -I test_loading.py        # 排车子系统规则/幂等/恢复验收 + 
 python3 -I recall_demo.py         # 到馆召回：开袋登记/重叠核查/召回/借还/并发顺序 + 65 项断言
 python3 -I test_recall.py         # 召回服务规则/推断/矛盾拒绝/重启/并发审计/CLI + 89 项断言（临时目录）
 python3 -I recall_cli.py board    # 召回服务本地命令行入口（默认读 ../data_recall/RECALL/wal.jsonl）
+python3 -I repat_demo.py          # 异地还书/返库：离线凭条/乱序挂起/返库再借/重送旧凭据 + 42 项断言
+python3 -I test_repatriation.py   # 返库服务拒收矩阵/幂等/召回不解除/重启/并发/CLI + 63 项断言（临时目录）
+python3 -I repat_cli.py board     # 异地还书返库本地命令行入口（默认读 ../data_repat/ 下四方 WAL）
 ```
 
 `-I` 隔离模式运行；原分拣各节点的 WAL 在 `../data/<节点>/wal.jsonl`
 （`test_main_recovery.py` 会先清空 `../data`）。装车示例使用独立的
 `../data_loading/`（每次运行先整体清空重建；其下 `LOADING/` 是装车台 WAL，
 `sort/<节点>/` 是示例复用的原分拣流程 WAL），与 `../data` 完全隔离，
-可从任意工作目录重复运行。
+可从任意工作目录重复运行。异地还书示例使用独立的 `../data_repat/`（每次
+运行清空重建；其下 `CENTER/` 是中心 WAL，`DESK-<分馆>/`、`SHUTTLE-<班车>/`、
+`HOME-<分馆>/` 是柜台/班车/所属馆各自的独立 WAL，四方互不读写）。
 
 ## 拓扑
 
@@ -302,6 +307,147 @@ python3 -I recall_cli.py --root /tmp/rc audit     # 重放 WAL 核对全部借�
 `manifest add --json manifest.json` 还可直接导入 `SealManifest.to_dict()`
 形状的清单文件（含 `stops_detail`）。业务拒绝退出码 2，IO/JSON 错误 3。
 
+## 异地还书与返库服务（`repatriation.py`）
+
+在召回服务之上新增的**跨馆还书与返库子系统**：读者把书还到异地馆时，
+异地馆可能连不上中心，但仍要接下实物并给读者归还凭条；随后由馆际班车
+把书送回书的**所属馆**验收。馆员要能办结原借阅、追查手上这本书还在
+实物链的哪一环，并在所属馆实际收书后重新出借。仍然全部是逻辑模拟、
+不接设备，也**不修改**任何原有模块。
+
+### 参与方与存储隔离
+
+四个参与方各自只打开**自己目录**下的追加式 WAL，任何一方都不能读写
+别人的存储（每个对象只持有自己的 `DurableLog`）：
+
+| 参与方 | 节点目录 | 职责 |
+| --- | --- | --- |
+| 中心 `ReturnCenter` | `CENTER/` | 书目/授权登记、发借阅、汇聚报告、推进实物状态机 |
+| 异地柜台 `BranchCounter` | `DESK-<分馆>/` | 离线也能凭借出回执扫码开异地归还凭条、办普通归还 |
+| 馆际班车 `Shuttle` | `SHUTTLE-<班车>/` | 从柜台接书出接运凭据 |
+| 所属馆 `HomeBranch` | `HOME-<分馆>/` | 从班车验收收书出收书凭据 |
+
+`actor_id` 是中心授权的经办方身份（按 `DESK/SHUTTLE/HOME` 三类角色核验），
+柜台/所属馆另有物理 `branch_id`（与书的所属馆比较，判定有没有权收书）。
+
+### 凭据链与「同一册、同一笔借阅、同一次返库」
+
+每条交接链绑定同一 `barcode`、同一 `loan_id` 与同一次返库 `return_id`
+（= 柜台归还凭条号，是整条链的锚点），凭据显式关联上一环 `prev_receipt`：
+
+```
+柜台归还凭条 RET-*（首环，prev=None）
+  → 班车接运凭据 PICK-*（prev=RET-*）
+    → 所属馆收书凭据 HOME-*（prev=PICK-*）
+```
+
+借出回执 `loan_id` 唯一指向某一笔借阅；同一条码的下一次借阅由中心分配
+新的 `LOAN-<条码>-002`，是另一笔，旧借阅的报告无法作用于新借阅。
+
+### 实物状态机与乱序汇聚（不依赖到达顺序）
+
+`DESK_HELD`（异地柜台持有·待发）→ `IN_TRANSIT`（班车在途）
+→ `RETURNED_HOME`（所属馆收书·返库完成）。
+
+- 中心确认与**仍未还的原借阅**匹配的异地归还后，**立即办结该借阅**
+  （`LOAN_CLOSED`），但实物仍在异地；只有三环交接齐了才算返库，
+  返库完成前 `issue_loan` 抛 `BookNotHome`。
+- 报告可按**任意顺序**到达：先到的下游报告写 `RETURN_REPORT_PARKED`
+  挂起（连同它自身环节列入「暂缺」，不推进任何实物）；上游补齐后
+  `_advance_parked` 按链不动点自动推进，写 `PARKED_REPORT_ADVANCED`，
+  **不能靠到达顺序跳过交接**。
+- 每一步只接受本环节经办方的报告：未授权/角色冒用抛
+  `UnknownActor`/`WrongHandler`；选错原借阅 `WRONG_LOAN`、旧借阅重送
+  `LOAN_CLOSED`、上一环凭据对不上 `PREV_MISMATCH`、同号凭据载荷矛盾
+  `ReceiptConflict`，全部写 `REPORT_REJECTED` 审计且**保留有效链条**。
+- 同一事实重送只生效一次：中心按 `(角色, 凭据号)` 幂等去重，返回
+  `DUPLICATE` + 首次结论；身份字段逐字比对，上下文字段（读者/所属馆/
+  经办分馆，下游先挂起时可能缺省）只在双方都有值且不一致时才判矛盾。
+
+### 离线、重送与持久化
+
+经办方**先把凭据落本地 WAL 再尝试上报**；离线时报告留在本地 outbox，
+连不上中心也能开凭条接实物。网络恢复或关机重开后，`resend_pending()`
+重送全部未传凭据，`resend_receipt(id)` 还能按号找回此前已送达的旧凭据
+再确认；outbox 由本地 WAL 重放恢复。中心与各经办方都是事件溯源，
+新建对象重放各自 WAL 即恢复全部报告、挂起、已办结借阅与返库状态，
+跨重启重送仍幂等。
+
+### 普通归还与召回
+
+- 普通归还（`NORMAL_RETURN`）只用于**所属馆扫到实物**：由所属馆柜台
+  办理，直接办结借阅、实物即在馆（`STAGE_HOME`），可立即再借。
+- 异地柜台可以接收**召回书**；所属馆收书**不会解除召回**，返库完成后
+  再借仍被 `RecallBlocked` 拦，只有显式 `lift_recall` 才能放行。
+- 并发：中心一把 `RLock` 把「校验—决策—落盘」串成全局串行段，WAL 事件
+  序号即全序；多线程下借阅/归还/交接/召回结果一致，乱序只产生挂起。
+
+### 需求 → 实现对照
+
+| 需求 | 实现位置 / 机制 |
+| --- | --- |
+| 四方存储隔离、不能读写彼此存储 | 各对象只持自己的 `DurableLog`；`CENTER/DESK-*/SHUTTLE-*/HOME-*` 独立目录 |
+| 借出回执唯一指向一笔借阅、下次借阅是另一笔 | `issue_loan` 分配 `LOAN-<条码>-NNN`；`open_loan` 每册至多一笔 |
+| 离线开归还凭条、给读者凭条 | `BranchCounter.accept_offsite_return` 先落本地 WAL，离线进 outbox |
+| 班车接运/所属馆收书各出凭据并关联上一环 | `Shuttle.pickup`/`HomeBranch.receive_from_shuttle` 的 `prev_receipt` 链 |
+| 只接受本环节经办方报告 | `_check_envelope` 角色授权 + `WRONG_HANDLER`/`PREV_MISMATCH` 校验 |
+| 确认异地归还即办结原借阅、实物仍在异地 | `_handle_offsite` 写 `LOAN_CLOSED` 后置 `DESK_HELD` |
+| 交给班车为在途、收书后才返库 | `_handle_pickup`→`IN_TRANSIT`，`_handle_home`→`RETURNED_HOME` |
+| 先到下游报告等待、补齐自动推进、不跳环 | `_park` + `_advance_parked` 不动点；缺环时 `missing` 显式列出 |
+| 选错借阅/交接方错误/凭据矛盾拒绝且保留链条 | `WRONG_LOAN`/`LOAN_CLOSED`/`WRONG_HANDLER`/`PREV_MISMATCH`/`ReceiptConflict` + `REPORT_REJECTED` |
+| 同一事实重送只生效一次 | `(角色,凭据号)` 索引 + `_assert_same_fact`，返回 `DUPLICATE` |
+| 旧借阅重送不结清新借阅/不改新一轮状态 | `_handle_offsite` 先查 `cited.closed` → `LOAN_CLOSED` |
+| 普通归还用于所属馆扫实物 | `_handle_normal_return`，非所属馆 `WRONG_HANDLER` |
+| 返库完成才可再借、召回收书不解除 | `BookNotHome`/`RecallBlocked`；`mark_recall`/`lift_recall` 显式处置 |
+| 并发一致先后结果 | 中心全局 `RLock` + WAL 序号全序 |
+| 关机重开找回未传凭据、中心接续业务 | 四方 WAL 事件溯源重放；outbox/报告索引/状态机全部重建 |
+
+### 可复跑示例演示了什么
+
+`python3 -I repat_demo.py`（每次清空 `../data_repat`，42 项断言，已连跑
+稳定）用 b01..b04、b10 等册逼出三个关键情节：
+
+- **收书报告先到**：所属馆收书、班车接运都在柜台异地归还之前到达 →
+  先 `PARKED`（三环节全列暂缺），柜台凭条补齐后自动按链推进到返库完成。
+- **借阅先办结**：柜台离线开凭条、重启找回 outbox、恢复后重送，中心
+  当场办结借阅但实物仍是「异地待发」；班车、收书两环确认前再借被
+  `BookNotHome` 拦，返库完成后才放出新借阅 `LOAN-b02-002`。
+- **返库再借后重送旧凭据**：第二轮借阅在借时重送第一轮三方可凭据，
+  只返回 `DUPLICATE`；用旧借阅号开新归还被 `LOAN_CLOSED` 拦，新借阅
+  始终未还、第一轮实物状态不变。
+
+另覆盖普通归还、召回书收书不解除召回、选错借阅/交接方/凭据矛盾的拒收
+矩阵、4 线程并发的一致结果，以及全部进程关机重开后的状态接续。
+`python3 -I test_repatriation.py`（63 项，WAL 全在临时目录）另覆盖六种
+报告到达顺序等价、挂起不跳环、矛盾不自动推进、跨重启幂等与续号、
+存储隔离审计和 CLI 子进程端到端。
+
+### 命令行入口
+
+```bash
+# 四方 WAL 都在 <root>/ 下各自子目录，每次调用是新进程重放，可演示重启
+python3 -I repat_cli.py --root /tmp/rp actor add --id DESK-B --role DESK
+python3 -I repat_cli.py --root /tmp/rp actor add --id S1 --role SHUTTLE
+python3 -I repat_cli.py --root /tmp/rp actor add --id HOME-A --role HOME
+python3 -I repat_cli.py --root /tmp/rp book add --barcode b01 --home A
+python3 -I repat_cli.py --root /tmp/rp loan --barcode b01 --reader 林小夏
+# 离线开异地归还凭条（先存柜台 outbox），新进程 pending 可找回，resend 重送
+python3 -I repat_cli.py --root /tmp/rp desk --desk DESK-B --branch B --offline \
+    offsite --barcode b01 --loan LOAN-b01-001 --home A --receipt RET-B-001
+python3 -I repat_cli.py --root /tmp/rp desk --desk DESK-B --branch B resend
+python3 -I repat_cli.py --root /tmp/rp shuttle --id S1 pickup --barcode b01 \
+    --loan LOAN-b01-001 --return RET-B-001 --prev RET-B-001 --home A
+python3 -I repat_cli.py --root /tmp/rp home --actor HOME-A --branch A receive \
+    --barcode b01 --loan LOAN-b01-001 --return RET-B-001 --prev PICK-S1-001
+python3 -I repat_cli.py --root /tmp/rp board      # 返库跟踪看板 + 借阅台账
+python3 -I repat_cli.py --root /tmp/rp state --barcode b01
+python3 -I repat_cli.py --root /tmp/rp trip --return-id RET-B-001
+python3 -I repat_cli.py --root /tmp/rp audit      # 各类报告处理结论计数
+```
+
+业务拒收退出码 2，IO/JSON 错误 3；每条命令打印 JSON 结论
+（`ACCEPTED/PARKED/REJECTED/DUPLICATE` 与当前环节、暂缺确认）。
+
 ## 文件
 
 - `storage.py` — 每节点独立目录的追加式 WAL（逻辑磁盘）
@@ -325,10 +471,22 @@ python3 -I recall_cli.py --root /tmp/rc audit     # 重放 WAL 核对全部借�
   与 65 项验收，WAL 在 `../data_recall/`（运行前自动清空）
 - `test_recall.py` — 召回服务 89 项推断/校验/矛盾拒绝/管控/借还/重启/
   并发审计/封车集成/CLI 验收（WAL 用临时目录）
+- `repatriation.py` — 异地还书/返库子系统：四方授权与独立 WAL、唯一借阅回执、
+  离线柜台凭条与 outbox 重送、班车/所属馆凭据链、乱序挂起与自动推进状态机、
+  拒收矩阵、同事实幂等、旧借阅不结清新借阅、召回收书不解除、事件溯源恢复
+- `repat_cli.py` — 返库服务本地命令行入口（actor/book/loan/desk/shuttle/
+  home/board/state/trip/audit），中心与三方各重放自己的 WAL
+- `repat_demo.py` — 异地还书返库可复跑示例（收书报告先到、借阅先办结、
+  返库再借后重送旧凭据、拒收矩阵、召回、并发、重启）与 42 项验收，
+  WAL 在 `../data_repat/`（运行前自动清空）
+- `test_repatriation.py` — 返库服务 63 项乱序等价/挂起不跳环/拒收/幂等/
+  召回/普通归还/并发/重启/存储隔离/CLI 验收（WAL 用临时目录）
 
 数据目录：`data/<节点>/wal.jsonl` 为原分拣各节点独立 WAL；
 `data_loading/LOADING/wal.jsonl` 为装车台 WAL，`data_loading/sort/<节点>/`
 为装车示例中复用的分拣流程 WAL；`data_recall/RECALL/wal.jsonl` 为召回服务
 WAL，`data_recall/upstream/` 为召回示例复用的分拣/封车上游 WAL，
-`data_recall/race/RACE/wal.jsonl` 为并发顺序审计现场（均为模拟产物，
-可随时删除或由脚本重建）。
+`data_recall/race/RACE/wal.jsonl` 为并发顺序审计现场；
+`data_repat/CENTER/wal.jsonl` 为返库中心 WAL，`data_repat/DESK-*`、
+`data_repat/SHUTTLE-*`、`data_repat/HOME-*` 为柜台/班车/所属馆各自独立 WAL
+（均为模拟产物，可随时删除或由脚本重建）。

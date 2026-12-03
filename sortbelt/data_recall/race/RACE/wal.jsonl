@@ -1,8 +1,8 @@
 {"seq": 0, "event": "MANIFEST_IMPORTED", "manifest_id": "M-RACE", "truck_id": null, "source": "manual", "deliveries": [{"branch": "A", "bags": ["RA", "RB"]}], "op_id": null}
 {"seq": 1, "event": "REGISTRATION_OPENED", "reg_id": "REG-RACE", "branch": "A", "bags": [{"manifest_id": "M-RACE", "bag_id": "RA", "count": 2}, {"manifest_id": "M-RACE", "bag_id": "RB", "count": 2}], "barcodes": ["r01", "r02", "r03", "r04"], "op_id": null}
 {"seq": 2, "event": "VERIFICATION_ACCEPTED", "record_id": "V-RACE", "reg_id": "REG-RACE", "bag_index": 0, "bag": {"manifest_id": "M-RACE", "bag_id": "RA"}, "group": ["r01", "r02"], "count": 2, "op_id": null}
-{"seq": 3, "event": "LOAN_ISSUED", "barcode": "r02", "reader_id": "读者-T2", "op_id": null}
+{"seq": 3, "event": "LOAN_ISSUED", "barcode": "r03", "reader_id": "读者-T3", "op_id": null}
 {"seq": 4, "event": "LOAN_ISSUED", "barcode": "r04", "reader_id": "读者-T4", "op_id": null}
-{"seq": 5, "event": "LOAN_ISSUED", "barcode": "r03", "reader_id": "读者-T3", "op_id": null}
-{"seq": 6, "event": "LOAN_ISSUED", "barcode": "r01", "reader_id": "读者-T1", "op_id": null}
-{"seq": 7, "event": "RECALL_ISSUED", "manifest_id": "M-RACE", "bag_id": "RB", "reason": "并发召回", "op_id": null}
+{"seq": 5, "event": "RECALL_ISSUED", "manifest_id": "M-RACE", "bag_id": "RB", "reason": "并发召回", "op_id": null}
+{"seq": 6, "event": "LOAN_ISSUED", "barcode": "r02", "reader_id": "读者-T2", "op_id": null}
+{"seq": 7, "event": "LOAN_ISSUED", "barcode": "r01", "reader_id": "读者-T1", "op_id": null}
